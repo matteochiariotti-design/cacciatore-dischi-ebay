@@ -1,0 +1,30 @@
+name: Caccia Aste eBay
+
+on:
+  schedule:
+    - cron: '0 8,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  caccia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cerca aste su eBay
+        env:
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+        run: python cerca_aste.py
+      - name: Salva risultati
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@://github.com"
+          git add aste.json
+          git diff --staged --quiet || git commit -m "Aggiornamento aste eBay"
+          git push
