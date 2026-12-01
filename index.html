@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cacciatore Aste Dischi eBay</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#f8fafc;--muted:#94a3b8;--accent:#38bdf8;--ok:#22c55e;--warn:#f59e0b;--border:#334155}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:16px}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;border-bottom:1px solid var(--border);padding-bottom:14px}
+h1{font-size:1.35rem;margin:0}
+.sub{font-size:.82rem;color:var(--muted)}
+.tabs{display:flex;gap:10px;margin-bottom:16px}
+.tab-btn{background:var(--card);color:var(--muted);border:1px solid var(--border);padding:10px 18px;border-radius:10px;font-size:.95rem;font-weight:700;cursor:pointer}
+.tab-btn.active{background:var(--accent);color:#0f172a;border-color:var(--accent)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;background:var(--card);padding:12px;border-radius:12px;margin-bottom:16px;border:1px solid var(--border)}
+input,select{background:#0f172a;color:var(--text);border:1px solid var(--border);padding:8px 12px;border-radius:8px;font-size:.9rem}
+input{flex:1;min-width:180px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.item{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.top{display:flex;gap:12px}
+.thumb{width:88px;height:88px;border-radius:8px;object-fit:cover;background:#0f172a;flex-shrink:0}
+.title{font-size:.95rem;font-weight:600;line-height:1.35;margin-bottom:6px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{font-size:.73rem;padding:2px 7px;border-radius:6px;font-weight:700}
+.b-ok{background:rgba(34,197,94,.18);color:var(--ok)}
+.b-lot{background:rgba(56,189,248,.18);color:var(--accent)}
+.b-warn{background:rgba(245,158,11,.2);color:var(--warn)}
+.b-mut{background:#0f172a;color:var(--muted)}
+.bottom{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:10px}
+.price{font-size:1.1rem;font-weight:800;color:var(--text)}
+.price small{display:block;font-size:.75rem;font-weight:400;color:var(--muted)}
+.btn{background:var(--accent);color:#0f172a;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>🎯 Cacciatore Aste Dischi eBay</h1>
+    <div class="sub" id="last-upd">Caricamento aste in corso...</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" id="btn-vinyls" onclick="setTab('vinyls')">⚫ Vinili LP 33 giri (<span id="cnt-vinyls">0</span>)</button>
+  <button class="tab-btn" id="btn-cds" onclick="setTab('cds')">💿 CD (<span id="cnt-cds">0</span>)</button>
+</div>
+
+<div class="filters">
+  <input id="f-text" placeholder="Filtra artista, album o parola chiave..." oninput="render()">
+  <select id="f-type" onchange="render()">
+    <option value="all">Tutti (Singoli + Lotti)</option>
+    <option value="single">Solo Singoli LP/CD</option>
+    <option value="lot">Solo Lotti</option>
+  </select>
+  <select id="f-bids" onchange="render()">
+    <option value="all">Tutte le aste</option>
+    <option value="0">Solo 0 offerte</option>
+    <option value="deal">Solo Super Affari (≤10€ LP / ≤5€ CD)</option>
+  </select>
+  <select id="f-sort" onchange="render()">
+    <option value="ending">Scadenza più vicina</option>
+    <option value="per_disc">Prezzo per disco più basso</option>
+    <option value="total">Prezzo totale più basso</option>
+  </select>
+</div>
+
+<div class="grid" id="grid"></div>
+</div>
+
+<script>
+let db = { vinyls: [], cds: [] };
+let activeTab = "vinyls";
+
+function setTab(t) {
+  activeTab = t;
+  document.getElementById("btn-vinyls").classList.toggle("active", t === "vinyls");
+  document.getElementById("btn-cds").classList.toggle("active", t === "cds");
+  render();
+}
+
+function timeLeft(iso) {
+  if (!iso) return "";
+  const diff = new Date(iso) - new Date();
+  if (diff <= 0) return "Scaduta";
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  if (h >= 24) return `Scade tra ${Math.floor(h / 24)}g ${h % 24}h`;
+  return `⏳ ${h}h ${m}m`;
+}
+
+function render() {
+  const q = (document.getElementById("f-text").value || "").toLowerCase();
+  const typ = document.getElementById("f-type").value;
+  const bds = document.getElementById("f-bids").value;
+  const srt = document.getElementById("f-sort").value;
+
+  let list = (db[activeTab] || []).filter(x => {
+    if (q && !x.title.toLowerCase().includes(q)) return false;
+    if (typ === "single" && x.is_lot) return false;
+    if (typ === "lot" && !x.is_lot) return false;
+    if (bds === "0" && x.bids > 0) return false;
+    if (bds === "deal" && !x.deal_tag) return false;
+    return true;
+  });
+
+  if (srt === "per_disc") list.sort((a, b) => a.per_disc - b.per_disc);
+  else if (srt === "total") list.sort((a, b) => a.total - b.total);
+  else list.sort((a, b) => (a.end_date || "9999").localeCompare(b.end_date || "9999"));
+
+  const grid = document.getElementById("grid");
+  if (!list.length) {
+    grid.innerHTML = "<p style='color:var(--muted)'>Nessuna asta trovata con questi filtri (oppure esegui il primo workflow dopo aver inserito le chiavi eBay).</p>";
+    return;
+  }
+
+  grid.innerHTML = list.map(x => `
+    <div class="item">
+      <div class="top">
+        <img class="thumb" src="${x.image || ''}" alt="" onerror="this.style.display='none'">
+        <div>
+          <div class="title">${x.title}</div>
+          <div class="badges">
+            ${x.deal_tag ? `<span class="badge b-ok">🔥 ${x.deal_tag}</span>` : ""}
+            ${x.is_lot ? `<span class="badge b-lot">📦 Lotto (~${x.qty} dischi • ${x.per_disc.toFixed(2)}€/cad)</span>` : ""}
+            <span class="badge b-mut">${x.bids} offerte • ${x.country}</span>
+            <span class="badge b-mut">${timeLeft(x.end_date)}</span>
+            ${x.in_collection ? `<span class="badge b-warn">⚠️ Già in collezione (${x.in_collection})</span>` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="price">${x.total.toFixed(2)} € <small>(${x.price.toFixed(2)}€ + ${x.shipping.toFixed(2)}€ sped.)</small></div>
+        <a class="btn" href="${x.url}" target="_blank" rel="noopener">Vedi asta →</a>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function init() {
+  try {
+    const res = await fetch(`aste.json?v=${Date.now()}`, { cache: "no-store" });
+    if (res.ok) {
+      db = await res.json();
+      document.getElementById("last-upd").textContent = `Ultimo aggiornamento: ${db.updated_at || "-"} • Solo Italia & UE`;
+      document.getElementById("cnt-vinyls").textContent = (db.vinyls || []).length;
+      document.getElementById("cnt-cds").textContent = (db.cds || []).length;
+      render();
+    }
+  } catch (e) {
+    document.getElementById("last-upd").textContent = "In attesa della prima scansione eBay...";
+  }
+}
+init();
+</script>
+</body>
+</html>
