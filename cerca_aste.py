@@ -71,7 +71,7 @@ def get_ebay_token():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode("utf-8")).decode("utf-8")
     req = urllib.request.Request(
         f"https://{EBAY_HOST}/identity/v1/oauth2/token",
-        data=b"grant_type=client_credentials&scope=https%3A%2F%https://ebay.com%2Foauth%2Fapi_scope",
+            data=f"grant_type=client_credentials&scope={urllib.parse.quote('https://' + EBAY_HOST + '/oauth/api_scope', safe='')}".encode("utf-8"),
         headers={
             "Authorization": f"Basic {creds}",
             "Content-Type": "application/x-www-form-urlencoded",
