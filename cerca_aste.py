@@ -109,7 +109,7 @@ def build_dynamic_queries(collection):
         cd_q.append(f"cd {a}")
         vinyl_q.append(f"{a} lp")
 
-    return list(dict.fromkeys(vinyl_q))[:32], list(dict.fromkeys(cd_q))[:32]
+     return list(dict.fromkeys(vinyl_q))[:45], list(dict.fromkeys(cd_q))[:45]
 def get_ebay_token():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode("utf-8")).decode("utf-8")
     scope_q = urllib.parse.quote(f"https://{EBAY_HOST}/oauth/api_scope", safe="")
@@ -194,10 +194,10 @@ def search_ebay(token, query, category_id, max_total_price, marketplace="EBAY_IT
 
 def collect_category(token, queries, category_id, is_vinyl, collection):
     seen = {}
-    max_search_price = 90 if is_vinyl else 50
-    for mp in ["EBAY_IT", "EBAY_DE"]:
+    max_search_price = 95 if is_vinyl else 45
+    for mp in ["EBAY_IT", "EBAY_DE", "EBAY_FR", "EBAY_ES"]:
         for q in queries:
-            if mp == "EBAY_DE" and q.startswith("lotto "):
+            if mp != "EBAY_IT" and q.startswith("lotto "):
                 continue
             items = search_ebay(token, q, category_id, max_search_price, mp)
             for it in items:
@@ -224,18 +224,18 @@ def collect_category(token, queries, category_id, is_vinyl, collection):
 
                 total_cost = round(price_val + ship_val, 2)
                 qty = estimate_lot_count(title)
-                per_disc = round(total_cost / qty, 2)
+                per_disc_total = round(total_cost / qty, 2)
                 is_lot = qty > 1
 
                 if is_vinyl:
-                    if is_lot and per_disc > 7.0:
+                    if is_lot and per_disc_total > 7.0:
                         continue
-                    if not is_lot and total_cost > 15.0:
+                    if not is_lot and price_val > 15.0:
                         continue
                 else:
-                    if is_lot and per_disc > 5.0:
+                    if is_lot and per_disc_total > 3.0:
                         continue
-                    if not is_lot and total_cost > 10.0:
+                    if not is_lot and price_val > 5.50:
                         continue
 
                 end_date = it.get("itemEndDate", "")
@@ -248,14 +248,14 @@ def collect_category(token, queries, category_id, is_vinyl, collection):
 
                 deal_tag = ""
                 if is_vinyl:
-                    if not is_lot and total_cost <= 10.0:
-                        deal_tag = "Sotto 10 €"
-                    elif is_lot and per_disc <= 4.5:
+                    if not is_lot and price_val <= 10.0:
+                        deal_tag = "Asta ≤ 10 €"
+                    elif is_lot and per_disc_total <= 4.5:
                         deal_tag = "Super Lotto"
                 else:
-                    if not is_lot and total_cost <= 5.0:
-                        deal_tag = "Sotto 5 €"
-                    elif is_lot and per_disc <= 2.5:
+                    if not is_lot and price_val <= 3.5:
+                        deal_tag = "Asta ≤ 3,50 €"
+                    elif is_lot and per_disc_total <= 2.0:
                         deal_tag = "Super Lotto"
 
                 seen[iid] = {
@@ -265,7 +265,7 @@ def collect_category(token, queries, category_id, is_vinyl, collection):
                     "shipping": round(ship_val, 2),
                     "total": total_cost,
                     "qty": qty,
-                    "per_disc": per_disc,
+                    "per_disc": per_disc_total,
                     "is_lot": is_lot,
                     "bids": bids,
                     "country": loc or "UE",
@@ -277,8 +277,8 @@ def collect_category(token, queries, category_id, is_vinyl, collection):
                 }
 
     results = list(seen.values())
-    results.sort(key=lambda x: (x["end_date"] or "9999", x["per_disc"]))
-    return results[:150]
+    results.sort(key=lambda x: (x["end_date"] or "9999", x["price"]))
+    return results[:180]
 
 def main():
     if not CLIENT_ID or not CLIENT_SECRET:
@@ -302,3 +302,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
