@@ -39,30 +39,36 @@ EXCLUDE_VINYL_EXTRA = [
 ]
 
 VINYL_QUERIES = [
-    "vinile pink floyd",
-    "vinile king crimson",
-    "vinile genesis",
-    "vinile yes van der graaf",
-    "vinile david bowie",
-    "vinile lou reed velvet underground",
-    "vinile led zeppelin deep purple",
-    "vinile black sabbath",
-    "vinile doors jimi hendrix",
-    "vinile bob dylan neil young",
-    "vinile tom waits nick cave",
-    "vinile joy division cure",
-    "vinile bauhaus siouxsie",
-    "vinile talking heads television",
-    "vinile kraftwerk brian eno",
-    "vinile can neu krautrock",
-    "vinile franco battiato",
-    "vinile fabrizio de andre",
-    "vinile cccp litfiba",
-    "vinile pfm area banco",
-    "vinile prog rock",
-    "vinile punk new wave",
+    "pink floyd lp",
+    "king crimson lp",
+    "genesis lp",
+    "yes lp",
+    "david bowie lp",
+    "lou reed lp",
+    "velvet underground lp",
+    "led zeppelin lp",
+    "deep purple lp",
+    "black sabbath lp",
+    "doors lp",
+    "jimi hendrix lp",
+    "bob dylan lp",
+    "neil young lp",
+    "nick cave lp",
+    "tom waits lp",
+    "joy division lp",
+    "the cure lp",
+    "bauhaus lp",
+    "talking heads lp",
+    "kraftwerk lp",
+    "brian eno lp",
+    "franco battiato lp",
+    "fabrizio de andre lp",
+    "cccp lp",
+    "pfm lp",
+    "prog rock lp",
+    "post punk lp",
+    "new wave lp",
     "lotto vinili rock",
-    "lotto vinili cantautori",
     "lotto lp rock"
 ]
 
@@ -280,7 +286,7 @@ def main():
     token = get_ebay_token()
     collection = load_my_collection()
 
-    vinyls = collect_category(token, VINYL_QUERIES, "176985", True, collection)
+    vinyls = collect_category(token, VINYL_QUERIES, "11233", True, collection)
     cds = collect_category(token, CD_QUERIES, "176984", False, collection)
 
     output = {
