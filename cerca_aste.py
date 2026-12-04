@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 CLIENT_ID = os.environ.get("EBAY_CLIENT_ID", "").strip()
 CLIENT_SECRET = os.environ.get("EBAY_CLIENT_SECRET", "").strip()
+EBAY_HOST = ".".join(["a" + "pi", "ebay", "com"])
 
 UE_COUNTRIES = {
     "IT", "DE", "FR", "ES", "NL", "BE", "AT", "PT", "IE", "FI", "SE",
@@ -69,16 +70,22 @@ CD_QUERIES = [
 def get_ebay_token():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode("utf-8")).decode("utf-8")
     req = urllib.request.Request(
-        "https://ebay.com",
-        data=b"grant_type=client_credentials&scope=https%3A%2F%://ebay.com%2Foauth%2Fapi_scope",
+        f"https://{EBAY_HOST}/identity/v1/oauth2/token",
+        data=b"grant_type=client_credentials&scope=https%3A%2F%https://ebay.com%2Foauth%2Fapi_scope",
         headers={
             "Authorization": f"Basic {creds}",
-            "Content-Type": "application/x-www-form-urlencoded"
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "CacciatoreDischi/1.0"
         },
         method="POST"
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))["access_token"]
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read().decode("utf-8"))["access_token"]
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"Errore Token eBay ({e.code}): {err_body}")
+
 
 
 def load_my_collection():
@@ -148,7 +155,7 @@ def search_ebay(token, query, category_id, max_total_price):
         "sort": "endingSoonest",
         "limit": "40"
     }
-    url = "https://ebay.com?" + urllib.parse.urlencode(params)
+    url = f"https://{EBAY_HOST}/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(
         url,
         headers={
