@@ -280,16 +280,40 @@ def collect_category(token, queries, category_id, is_vinyl, collection):
     results.sort(key=lambda x: (x["end_date"] or "9999", x["price"]))
     return results[:180]
 
+def merge_unexpired(old_list, new_list):
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    merged = {}
+    for item in old_list:
+        end_d = item.get("end_date", "")
+        if not end_d or end_d > now_iso:
+            merged[item["id"]] = item
+    for item in new_list:
+        merged[item["id"]] = item
+    res = list(merged.values())
+    res.sort(key=lambda x: (x.get("end_date") or "9999", x.get("price", 999)))
+    return res[:250]
+
 def main():
     if not CLIENT_ID or not CLIENT_SECRET:
         raise RuntimeError("Mancano EBAY_CLIENT_ID o EBAY_CLIENT_SECRET nei Secrets di GitHub!")
+
+    old_data = {"vinyls": [], "cds": []}
+    if os.path.exists("aste.json"):
+        try:
+            with open("aste.json", "r", encoding="utf-8") as f:
+                old_data = json.load(f)
+        except Exception:
+            pass
 
     token = get_ebay_token()
     collection = load_my_collection()
     vinyl_q, cd_q = build_dynamic_queries(collection)
 
-    vinyls = collect_category(token, vinyl_q, "11233", True, collection)
-    cds = collect_category(token, cd_q, "176984", False, collection)
+    new_vinyls = collect_category(token, vinyl_q, "11233", True, collection)
+    new_cds = collect_category(token, cd_q, "176984", False, collection)
+
+    vinyls = merge_unexpired(old_data.get("vinyls", []), new_vinyls)
+    cds = merge_unexpired(old_data.get("cds", []), new_cds)
 
     output = {
         "updated_at": datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
@@ -298,8 +322,7 @@ def main():
     }
     with open("aste.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"Query dinamiche: {len(vinyl_q)} LP / {len(cd_q)} CD -> Trovati {len(vinyls)} vinili e {len(cds)} CD.")
+    print(f"Totale in memoria: {len(vinyls)} vinili e {len(cds)} CD (nuovi: {len(new_vinyls)} LP / {len(new_cds)} CD).")
 
 if __name__ == "__main__":
     main()
-
