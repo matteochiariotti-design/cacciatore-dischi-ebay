@@ -1,0 +1,23 @@
+{
+  "updated_at": "04/12/2026 22:57 UTC",
+  "vinyls": [
+    {
+      "id": "v1|267857444296|0",
+      "title": "Starbuck – Rock 'N Roll Rocket, Private Stock, US Mai 1977",
+      "price": 11.5,
+      "shipping": 13.96,
+      "total": 25.46,
+      "qty": 5,
+      "per_disc": 5.09,
+      "is_lot": true,
+      "bids": 0,
+      "country": "DE",
+      "end_date": "2026-12-05T21:39:40.000Z",
+      "url": "https://www.ebay.it/itm/267857444296?_skw=stock+vinili+lp&hash=item3e5d8c3dc8:g:QwIAAeSwxydrC0mL",
+      "image": "https://i.ebayimg.com/images/g/QwIAAeSwxydrC0mL/s-l225.jpg",
+      "in_collection": "",
+      "deal_tag": ""
+    }
+  ],
+  "cds": []
+}
