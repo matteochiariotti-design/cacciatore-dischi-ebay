@@ -109,7 +109,7 @@ def build_dynamic_queries(collection):
         cd_q.append(f"cd {a}")
         vinyl_q.append(f"{a} lp")
 
-     return list(dict.fromkeys(vinyl_q))[:45], list(dict.fromkeys(cd_q))[:45]
+    return list(dict.fromkeys(vinyl_q))[:45], list(dict.fromkeys(cd_q))[:45]
 def get_ebay_token():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode("utf-8")).decode("utf-8")
     scope_q = urllib.parse.quote(f"https://{EBAY_HOST}/oauth/api_scope", safe="")
