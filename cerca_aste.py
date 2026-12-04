@@ -38,29 +38,28 @@ EXCLUDE_VINYL = EXCLUDE_COMMON + [
 VINYL_QUERIES = [
     "vinile lp",
     "vinyl lp",
+    "lp 33 giri",
+    "schallplatte lp",
     "lotto vinili",
     "lotto lp",
+    "konvolut lp",
     "lot vinyl",
-    "vinyl bundle",
-    "vinile rock",
-    "vinile prog",
-    "vinyl prog",
-    "vinile punk",
-    "vinyl post punk",
-    "vinile cantautori",
-    "lp 33 giri"
+    "lp rock",
+    "lp prog",
+    "lp punk",
+    "lp new wave",
+    "vinile cantautori"
 ]
 
 CD_QUERIES = [
     "cd album",
     "lotto cd",
+    "cd konvolut",
     "cd lot",
-    "cd bundle",
     "cd rock",
     "cd indie",
     "cd alternative",
     "cd grunge",
-    "cd elettronica",
     "cd electronic",
     "cd punk",
     "cd cantautori"
@@ -264,7 +263,7 @@ def main():
     token = get_ebay_token()
     collection = load_my_collection()
 
-    vinyls = collect_category(token, VINYL_QUERIES, "176985", True, collection)
+    vinyls = collect_category(token, VINYL_QUERIES, "11233", True, collection)
     cds = collect_category(token, CD_QUERIES, "176984", False, collection)
 
     output = {
