@@ -2,6 +2,8 @@ import os
 import re
 import json
 import base64
+import random
+import xml.etree.ElementTree as ET
 import urllib.request
 import urllib.parse
 from datetime import datetime, timezone
@@ -38,68 +40,76 @@ EXCLUDE_VINYL_EXTRA = [
     "remaster 201", "remaster 202", "new sealed", "nuovo sigillato"
 ]
 
-VINYL_QUERIES = [
-    "pink floyd lp",
-    "king crimson lp",
-    "genesis lp",
-    "yes lp",
-    "david bowie lp",
-    "lou reed lp",
-    "velvet underground lp",
-    "led zeppelin lp",
-    "deep purple lp",
-    "black sabbath lp",
-    "doors lp",
-    "jimi hendrix lp",
-    "bob dylan lp",
-    "neil young lp",
-    "nick cave lp",
-    "tom waits lp",
-    "joy division lp",
-    "the cure lp",
-    "bauhaus lp",
-    "talking heads lp",
-    "kraftwerk lp",
-    "brian eno lp",
-    "franco battiato lp",
-    "fabrizio de andre lp",
-    "cccp lp",
-    "pfm lp",
-    "prog rock lp",
-    "post punk lp",
-    "new wave lp",
-    "lotto vinili rock",
-    "lotto lp rock"
+NICHE_TAGS = [
+    "prog rock", "psych rock", "psichedelico", "krautrock", "post punk",
+    "new wave", "shoegaze", "grunge", "indie rock", "alternative rock",
+    "noise rock", "post rock", "stoner rock", "trip hop", "idm",
+    "ambient electronic", "industrial", "cantautori italiani",
+    "4ad", "warp records", "sub pop", "factory records", "mute records",
+    "rough trade", "touch and go", "matador records", "vertigo", "harvest"
 ]
 
-CD_QUERIES = [
-    "cd radiohead",
-    "cd sonic youth pixies",
-    "cd nirvana soundgarden",
-    "cd pearl jam alice in chains",
-    "cd smashing pumpkins",
-    "cd my bloody valentine slowdive",
-    "cd cure joy division",
-    "cd nick cave tom waits",
-    "cd bjork portishead massive attack",
-    "cd aphex twin boards of canada",
-    "cd autechre warp",
-    "cd brian eno kraftwerk",
-    "cd david bowie lou reed",
-    "cd pink floyd king crimson",
-    "cd franco battiato",
-    "cd cccp csi",
-    "cd marlene kuntz afterhours",
-    "cd verdena",
-    "cd 4ad",
-    "cd sub pop",
-    "cd mute",
-    "lotto cd rock",
-    "lotto cd indie",
-    "lotto cd alternative",
-    "lotto cd punk"
-]
+def fetch_rss_artists(urls):
+    artists = set()
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; CacciatoreDischi/1.0)"}
+    for u in urls:
+        try:
+            req = urllib.request.Request(u, headers=headers)
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                xml_bytes = resp.read()
+            root = ET.fromstring(xml_bytes)
+            for item in root.findall(".//item/title")[:30]:
+                txt = (item.text or "").strip()
+                # Estrae la parte prima di " - " o " – " o ":" (tipico formato recensioni Ondarock/RYM)
+                parts = re.split(r'\s+[-–—:]\s+', txt)
+                cand = parts[0].strip()
+                cand = re.sub(r'\s*\(\d{4}\)\s*', '', cand).strip()
+                if 3 <= len(cand) <= 35 and not any(w in cand.lower() for w in ["speciale", "intervista", "classifica", "report", "festival", "news"]):
+                    artists.add(cand)
+        except Exception:
+            continue
+    return list(artists)
 
+def load_my_collection():
+    raw_host = ".".join(["raw", "githubusercontent", "com"])
+    url = f"https://{raw_host}/matteochiariotti-design/valuta-dischi/main/collezione.json"
+    try:
+        with urllib.request.urlopen(url, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def build_dynamic_queries(collection):
+    col_artists = list({(d.get("artist") or "").strip() for d in collection if len((d.get("artist") or "").strip()) >= 3})
+    web_artists = fetch_rss_artists([
+        "https://rateyourmusic.com",
+        "https://ondarock.it",
+        "https://sentireascoltare.com"
+    ])
+
+    random.shuffle(col_artists)
+    random.shuffle(web_artists)
+    tags = NICHE_TAGS[:]
+    random.shuffle(tags)
+
+    vinyl_q = ["lotto vinili rock", "lotto lp rock", "lotto vinili cantautori"]
+    cd_q = ["lotto cd rock", "lotto cd indie", "lotto cd alternative"]
+
+    for t in tags[:10]:
+        vinyl_q.append(f"{t} lp")
+        cd_q.append(f"cd {t}")
+
+    for a in col_artists[:12]:
+        vinyl_q.append(f"{a} lp")
+        cd_q.append(f"cd {a}")
+
+    # Gli artisti recenti da RYM / Ondarock / Sentireascoltare li cerchiamo soprattutto su CD (e LP se d'epoca)
+    for a in web_artists[:12]:
+        cd_q.append(f"cd {a}")
+        vinyl_q.append(f"{a} lp")
+
+    return list(dict.fromkeys(vinyl_q))[:32], list(dict.fromkeys(cd_q))[:32]
 def get_ebay_token():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode("utf-8")).decode("utf-8")
     scope_q = urllib.parse.quote(f"https://{EBAY_HOST}/oauth/api_scope", safe="")
@@ -115,16 +125,6 @@ def get_ebay_token():
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8"))["access_token"]
-
-def load_my_collection():
-    raw_host = ".".join(["raw", "githubusercontent", "com"])
-    url = f"https://{raw_host}/matteochiariotti-design/valuta-dischi/main/collezione.json"
-    try:
-        with urllib.request.urlopen(url, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            return data if isinstance(data, list) else []
-    except Exception:
-        return []
 
 def estimate_lot_count(title):
     t = title.lower()
@@ -191,12 +191,13 @@ def search_ebay(token, query, category_id, max_total_price, marketplace="EBAY_IT
             return json.loads(resp.read().decode("utf-8")).get("itemSummaries", [])
     except Exception:
         return []
+
 def collect_category(token, queries, category_id, is_vinyl, collection):
     seen = {}
     max_search_price = 90 if is_vinyl else 50
     for mp in ["EBAY_IT", "EBAY_DE"]:
         for q in queries:
-            if mp == "EBAY_DE" and (q.startswith("vinile ") or q.startswith("lotto ")):
+            if mp == "EBAY_DE" and q.startswith("lotto "):
                 continue
             items = search_ebay(token, q, category_id, max_search_price, mp)
             for it in items:
@@ -285,9 +286,10 @@ def main():
 
     token = get_ebay_token()
     collection = load_my_collection()
+    vinyl_q, cd_q = build_dynamic_queries(collection)
 
-    vinyls = collect_category(token, VINYL_QUERIES, "11233", True, collection)
-    cds = collect_category(token, CD_QUERIES, "176984", False, collection)
+    vinyls = collect_category(token, vinyl_q, "11233", True, collection)
+    cds = collect_category(token, cd_q, "176984", False, collection)
 
     output = {
         "updated_at": datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
@@ -296,7 +298,7 @@ def main():
     }
     with open("aste.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"Trovati {len(vinyls)} vinili e {len(cds)} CD.")
+    print(f"Query dinamiche: {len(vinyl_q)} LP / {len(cd_q)} CD -> Trovati {len(vinyls)} vinili e {len(cds)} CD.")
 
 if __name__ == "__main__":
     main()
