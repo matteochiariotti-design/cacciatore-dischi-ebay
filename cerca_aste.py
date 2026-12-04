@@ -36,34 +36,34 @@ EXCLUDE_VINYL = EXCLUDE_COMMON + [
 ]
 
 VINYL_QUERIES = [
-    "vinile lp rock anni 70",
-    "vinile lp prog",
-    "vinile lp psichedelico",
-    "vinile lp punk new wave",
-    "vinile lp cantautori",
-    "vinile lp elettronica",
-    "lotto vinili lp rock",
-    "lotto dischi vinile 33",
-    "stock vinili lp",
-    "vinile lp pink floyd led zeppelin",
-    "vinile lp david bowie lou reed",
-    "vinile lp cure joy division",
-    "vinile lp battiato de andre"
+    "vinile lp",
+    "vinyl lp",
+    "lotto vinili",
+    "lotto lp",
+    "lot vinyl",
+    "vinyl bundle",
+    "vinile rock",
+    "vinile prog",
+    "vinyl prog",
+    "vinile punk",
+    "vinyl post punk",
+    "vinile cantautori",
+    "lp 33 giri"
 ]
 
 CD_QUERIES = [
-    "cd rock alternative indie",
-    "cd grunge nirvana pearl jam",
-    "cd post punk new wave",
-    "cd prog rock psichedelia",
-    "cd elettronica aphex twin",
-    "cd cantautori italiani",
-    "lotto cd rock",
-    "lotto cd indie alternative",
-    "lotto cd musica",
-    "cd radiohead sonic youth",
-    "cd bjork massive attack",
-    "cd battiato cccp"
+    "cd album",
+    "lotto cd",
+    "cd lot",
+    "cd bundle",
+    "cd rock",
+    "cd indie",
+    "cd alternative",
+    "cd grunge",
+    "cd elettronica",
+    "cd electronic",
+    "cd punk",
+    "cd cantautori"
 ]
 
 
@@ -147,20 +147,20 @@ def check_in_collection(title, collection):
     return ""
 
 
-def search_ebay(token, query, category_id, max_total_price):
+def search_ebay(token, query, category_id, max_total_price, marketplace="EBAY_IT"):
     params = {
         "q": query,
         "category_ids": category_id,
         "filter": f"buyingOptions:{{AUCTION}},price:[1..{max_total_price}],priceCurrency:EUR,deliveryCountry:IT",
         "sort": "endingSoonest",
-        "limit": "40"
+        "limit": "50"
     }
     url = f"https://{EBAY_HOST}/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(
         url,
         headers={
             "Authorization": f"Bearer {token}",
-            "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+            "X-EBAY-C-MARKETPLACE-ID": marketplace,
             "Accept": "application/json"
         }
     )
@@ -170,93 +170,91 @@ def search_ebay(token, query, category_id, max_total_price):
     except Exception:
         return []
 
-
 def collect_category(token, queries, category_id, is_vinyl, collection):
     seen = {}
     max_search_price = 120 if is_vinyl else 60
-    for q in queries:
-        items = search_ebay(token, q, category_id, max_search_price)
-        for it in items:
-            iid = it.get("itemId")
-            if not iid or iid in seen:
-                continue
-            loc = (it.get("itemLocation") or {}).get("country", "")
-            if loc and loc not in UE_COUNTRIES:
-                continue
-
-            title = it.get("title", "").strip()
-            if is_vinyl and not is_valid_vinyl(title):
-                continue
-            if not is_vinyl and not is_valid_cd(title):
-                continue
-
-            price_val = float((it.get("price") or {}).get("value", 999))
-            ship_opts = it.get("shippingOptions") or []
-            ship_val = 0.0
-            if ship_opts:
-                sc = ship_opts[0].get("shippingCost") or {}
-                if sc.get("value") is not None:
-                    ship_val = float(sc.get("value", 0))
-
-            total_cost = round(price_val + ship_val, 2)
-            qty = estimate_lot_count(title)
-            per_disc = round(total_cost / qty, 2)
-            is_lot = qty > 1
-
-            # Regole budget esatte richieste
-            if is_vinyl:
-                if is_lot and per_disc > 7.0:
+    for mp in ["EBAY_IT", "EBAY_DE"]:
+        for q in queries:
+            items = search_ebay(token, q, category_id, max_search_price, mp)
+            for it in items:
+                iid = it.get("itemId")
+                if not iid or iid in seen:
                     continue
-                if not is_lot and total_cost > 15.0:
-                    continue
-            else:
-                if is_lot and per_disc > 5.0:
-                    continue
-                if not is_lot and total_cost > 10.0:
+                loc = (it.get("itemLocation") or {}).get("country", "")
+                if loc and loc not in UE_COUNTRIES:
                     continue
 
-            end_date = it.get("itemEndDate", "")
-            img = (it.get("image") or {}).get("imageUrl", "")
-            if not img and it.get("thumbnailImages"):
-                img = it["thumbnailImages"][0].get("imageUrl", "")
+                title = it.get("title", "").strip()
+                if is_vinyl and not is_valid_vinyl(title):
+                    continue
+                if not is_vinyl and not is_valid_cd(title):
+                    continue
 
-            bids = it.get("bidCount", 0)
-            in_col = check_in_collection(title, collection)
+                price_val = float((it.get("price") or {}).get("value", 999))
+                ship_opts = it.get("shippingOptions") or []
+                ship_val = 0.0
+                if ship_opts:
+                    sc = ship_opts[0].get("shippingCost") or {}
+                    if sc.get("value") is not None:
+                        ship_val = float(sc.get("value", 0))
 
-            # Badge affare
-            deal_tag = ""
-            if is_vinyl:
-                if not is_lot and total_cost <= 10.0:
-                    deal_tag = "Sotto 10 €"
-                elif is_lot and per_disc <= 4.5:
-                    deal_tag = "Super Lotto"
-            else:
-                if not is_lot and total_cost <= 5.0:
-                    deal_tag = "Sotto 5 €"
-                elif is_lot and per_disc <= 2.5:
-                    deal_tag = "Super Lotto"
+                total_cost = round(price_val + ship_val, 2)
+                qty = estimate_lot_count(title)
+                per_disc = round(total_cost / qty, 2)
+                is_lot = qty > 1
 
-            seen[iid] = {
-                "id": iid,
-                "title": title,
-                "price": round(price_val, 2),
-                "shipping": round(ship_val, 2),
-                "total": total_cost,
-                "qty": qty,
-                "per_disc": per_disc,
-                "is_lot": is_lot,
-                "bids": bids,
-                "country": loc or "UE",
-                "end_date": end_date,
-                "url": it.get("itemWebUrl", ""),
-                "image": img,
-                "in_collection": in_col,
-                "deal_tag": deal_tag
-            }
+                if is_vinyl:
+                    if is_lot and per_disc > 7.0:
+                        continue
+                    if not is_lot and total_cost > 15.0:
+                        continue
+                else:
+                    if is_lot and per_disc > 5.0:
+                        continue
+                    if not is_lot and total_cost > 10.0:
+                        continue
+
+                end_date = it.get("itemEndDate", "")
+                img = (it.get("image") or {}).get("imageUrl", "")
+                if not img and it.get("thumbnailImages"):
+                    img = it["thumbnailImages"][0].get("imageUrl", "")
+
+                bids = it.get("bidCount", 0)
+                in_col = check_in_collection(title, collection)
+
+                deal_tag = ""
+                if is_vinyl:
+                    if not is_lot and total_cost <= 10.0:
+                        deal_tag = "Sotto 10 €"
+                    elif is_lot and per_disc <= 4.5:
+                        deal_tag = "Super Lotto"
+                else:
+                    if not is_lot and total_cost <= 5.0:
+                        deal_tag = "Sotto 5 €"
+                    elif is_lot and per_disc <= 2.5:
+                        deal_tag = "Super Lotto"
+
+                seen[iid] = {
+                    "id": iid,
+                    "title": title,
+                    "price": round(price_val, 2),
+                    "shipping": round(ship_val, 2),
+                    "total": total_cost,
+                    "qty": qty,
+                    "per_disc": per_disc,
+                    "is_lot": is_lot,
+                    "bids": bids,
+                    "country": loc or "UE",
+                    "end_date": end_date,
+                    "url": it.get("itemWebUrl", ""),
+                    "image": img,
+                    "in_collection": in_col,
+                    "deal_tag": deal_tag
+                }
 
     results = list(seen.values())
     results.sort(key=lambda x: (x["end_date"] or "9999", x["per_disc"]))
-    return results[:120]
+    return results[:150]
 
 
 def main():
