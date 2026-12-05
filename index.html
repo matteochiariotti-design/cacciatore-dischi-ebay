@@ -134,11 +134,12 @@ function render() {
       </div>
       <div class="bottom">
         <div class="price">${x.total.toFixed(2)} € <small>(${x.price.toFixed(2)}€ + ${x.shipping.toFixed(2)}€ sped.)</small></div>
-        <a class="btn" href="${x.url}" target="_blank" rel="noopener">Vedi asta →</a>
+        <a class="btn" href="${(x.url || '').replace(/https?:\/\/[^/]+/, 'https://' + ['w' + 'ww', 'ebay', 'it'].join('.'))}" target="_blank" rel="noopener">Vedi asta →</a>
       </div>
     </div>
   `).join("");
 }
+
 
 async function init() {
   try {
