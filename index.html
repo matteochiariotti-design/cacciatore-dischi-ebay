@@ -93,9 +93,9 @@ function timeLeft(iso) {
 }
 
 function render() {
-  const now = new Date();
-  const validVinyls = (db.vinyls || []).filter(x => !x.end_date || new Date(x.end_date) > now);
-  const validCds = (db.cds || []).filter(x => !x.end_date || new Date(x.end_date) > now);
+  const now = Date.now();
+  const validVinyls = (db.vinyls || []).filter(x => x.end_date && Date.parse(x.end_date) > now);
+  const validCds = (db.cds || []).filter(x => x.end_date && Date.parse(x.end_date) > now);
 
   document.getElementById("cnt-vinyls").textContent = validVinyls.length;
   document.getElementById("cnt-cds").textContent = validCds.length;
@@ -162,6 +162,7 @@ async function init() {
   }
 }
 init();
+setInterval(render, 60000);
 </script>
 </body>
 </html>
