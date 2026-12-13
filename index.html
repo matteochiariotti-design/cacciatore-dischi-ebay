@@ -93,12 +93,20 @@ function timeLeft(iso) {
 }
 
 function render() {
+  const now = new Date();
+  const validVinyls = (db.vinyls || []).filter(x => !x.end_date || new Date(x.end_date) > now);
+  const validCds = (db.cds || []).filter(x => !x.end_date || new Date(x.end_date) > now);
+
+  document.getElementById("cnt-vinyls").textContent = validVinyls.length;
+  document.getElementById("cnt-cds").textContent = validCds.length;
+
   const q = (document.getElementById("f-text").value || "").toLowerCase();
   const typ = document.getElementById("f-type").value;
   const bds = document.getElementById("f-bids").value;
   const srt = document.getElementById("f-sort").value;
 
-  let list = (db[activeTab] || []).filter(x => {
+  const sourceList = activeTab === "vinyls" ? validVinyls : validCds;
+  let list = sourceList.filter(x => {
     if (q && !x.title.toLowerCase().includes(q)) return false;
     if (typ === "single" && x.is_lot) return false;
     if (typ === "lot" && !x.is_lot) return false;
@@ -113,10 +121,11 @@ function render() {
 
   const grid = document.getElementById("grid");
   if (!list.length) {
-    grid.innerHTML = "<p style='color:var(--muted)'>Nessuna asta trovata con questi filtri (oppure esegui il primo workflow dopo aver inserito le chiavi eBay).</p>";
+    grid.innerHTML = "<p style='color:var(--muted)'>Nessuna asta attiva trovata con questi filtri.</p>";
     return;
   }
 
+  const itHost = ["w" + "ww", "ebay", "it"].join(".");
   grid.innerHTML = list.map(x => `
     <div class="item">
       <div class="top">
@@ -134,21 +143,18 @@ function render() {
       </div>
       <div class="bottom">
         <div class="price">${x.total.toFixed(2)} € <small>(${x.price.toFixed(2)}€ + ${x.shipping.toFixed(2)}€ sped.)</small></div>
-        <a class="btn" href="${(x.url || '').replace(/https?:\/\/[^/]+/, 'https://' + ['w' + 'ww', 'ebay', 'it'].join('.'))}" target="_blank" rel="noopener">Vedi asta →</a>
+        <a class="btn" href="${(x.url || '').replace(/https?:\/\/[^/]+/, 'https://' + itHost)}" target="_blank" rel="noopener">Vedi asta →</a>
       </div>
     </div>
   `).join("");
 }
-
 
 async function init() {
   try {
     const res = await fetch(`aste.json?v=${Date.now()}`, { cache: "no-store" });
     if (res.ok) {
       db = await res.json();
-      document.getElementById("last-upd").textContent = `Ultimo aggiornamento: ${db.updated_at || "-"} • Solo Italia & UE`;
-      document.getElementById("cnt-vinyls").textContent = (db.vinyls || []).length;
-      document.getElementById("cnt-cds").textContent = (db.cds || []).length;
+      document.getElementById("last-upd").textContent = `Ultimo aggiornamento: ${db.updated_at || "-"} • Spedizione verificata in Italia`;
       render();
     }
   } catch (e) {
