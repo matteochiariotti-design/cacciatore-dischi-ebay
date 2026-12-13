@@ -26,10 +26,13 @@ EXCLUDE_JUNK = [
     "rondo veneziano", "reader's digest", "selezione", "weihnachten", "natale",
     "liscio", "karaoke", "tribute", "tributo", "cover band", "various", "aa.vv",
     "aavv", "varie", "magazine", "rivista", "poster", "t-shirt", "maglietta",
-    "vuoto", "empty", "solo copertina", "only cover", "custodia", "senza disco"
+    "vuoto", "empty", "solo copertina", "only cover", "custodia", "senza disco",
+    "vasco rossi", "ligabue", "eros ramazzotti", "laura pausini", "tiziano ferro",
+    "pooh", "nomadi", "baglioni", "zero", "celentano", "mina", "battisti"
 ]
 
 EXCLUDE_VINYL_EXTRA = [
+    "cd", "compact disc", "cassetta", "musicassetta", "mc ", "vhs", "dvd",
     "45 giri", "45giri", "7\"", "7 inch", "7''", "singolo", "single",
     "maxi", "12\"", "12 inch", "12''", "ep ", " ep", "flexi",
     "compilation", "raccolta", "best of", "greatest hits", "anthology",
@@ -40,13 +43,29 @@ EXCLUDE_VINYL_EXTRA = [
     "remaster 201", "remaster 202", "new sealed", "nuovo sigillato"
 ]
 
-NICHE_TAGS = [
-    "prog rock", "psych rock", "psichedelico", "krautrock", "post punk",
-    "new wave", "shoegaze", "grunge", "indie rock", "alternative rock",
-    "noise rock", "post rock", "stoner rock", "trip hop", "idm",
-    "ambient electronic", "industrial", "cantautori italiani",
-    "4ad", "warp records", "sub pop", "factory records", "mute records",
-    "rough trade", "touch and go", "matador records", "vertigo", "harvest"
+# Cerchie sonore, sottogeneri ed etichette cult (niente liste chiuse di singoli artisti)
+VINYL_CIRCLES = [
+    "prog rock lp", "progressive rock vinile", "psichedelia vinile", "psych rock lp",
+    "krautrock lp", "post punk vinile", "new wave vinile", "darkwave lp",
+    "cantautori vinile", "rock italiano anni 70 vinile", "cramps records vinile",
+    "harvest records lp", "vertigo lp", "island records lp", "factory records lp",
+    "rough trade lp", "4ad lp", "mute records lp", "elektra lp", "warp lp",
+    "elettronica vinile", "ambient lp", "synth pop lp", "industrial lp",
+    "hard rock anni 70 vinile", "blues rock anni 70 lp", "folk rock vinile",
+    "lotto vinili rock", "lotto vinili cantautori", "lotto lp 33 giri",
+    "collezione vinili rock", "stock vinili lp"
+]
+
+CD_CIRCLES = [
+    "cd post punk", "cd new wave", "cd shoegaze", "cd dream pop",
+    "cd grunge", "cd alternative rock", "cd indie rock", "cd noise rock",
+    "cd post rock", "cd math rock", "cd slowcore", "cd lo-fi",
+    "cd prog rock", "cd psichedelia", "cd krautrock",
+    "cd elettronica", "cd idm", "cd trip hop", "cd ambient", "cd industrial",
+    "cd cantautori", "cd rock alternativo italiano", "cd hip hop underground",
+    "cd 4ad", "cd warp", "cd sub pop", "cd mute", "cd touch and go",
+    "cd matador", "cd domino", "cd rough trade", "cd constellation",
+    "lotto cd rock", "lotto cd indie", "lotto cd alternative", "lotto cd musica"
 ]
 
 def fetch_rss_artists(urls):
@@ -58,13 +77,11 @@ def fetch_rss_artists(urls):
             with urllib.request.urlopen(req, timeout=12) as resp:
                 xml_bytes = resp.read()
             root = ET.fromstring(xml_bytes)
-            for item in root.findall(".//item/title")[:30]:
+            for item in root.findall(".//item/title")[:25]:
                 txt = (item.text or "").strip()
-                # Estrae la parte prima di " - " o " – " o ":" (tipico formato recensioni Ondarock/RYM)
                 parts = re.split(r'\s+[-–—:]\s+', txt)
-                cand = parts[0].strip()
-                cand = re.sub(r'\s*\(\d{4}\)\s*', '', cand).strip()
-                if 3 <= len(cand) <= 35 and not any(w in cand.lower() for w in ["speciale", "intervista", "classifica", "report", "festival", "news"]):
+                cand = re.sub(r'\s*\(\d{4}\)\s*', '', parts[0]).strip()
+                if 3 <= len(cand) <= 32 and not any(w in cand.lower() for w in ["speciale", "intervista", "classifica", "report", "festival", "news", "playlist"]):
                     artists.add(cand)
         except Exception:
             continue
@@ -81,35 +98,29 @@ def load_my_collection():
         return []
 
 def build_dynamic_queries(collection):
-    col_artists = list({(d.get("artist") or "").strip() for d in collection if len((d.get("artist") or "").strip()) >= 3})
+    # 70% cerchie/sottogeneri/etichette + 30% spunti dinamici da RYM/Ondarock/Sentireascoltare/Collezione
+    v_circles = VINYL_CIRCLES[:]
+    c_circles = CD_CIRCLES[:]
+    random.shuffle(v_circles)
+    random.shuffle(c_circles)
+
     web_artists = fetch_rss_artists([
         "https://rateyourmusic.com",
         "https://ondarock.it",
         "https://sentireascoltare.com"
     ])
-
-    random.shuffle(col_artists)
+    col_artists = list({(d.get("artist") or "").strip() for d in collection if len((d.get("artist") or "").strip()) >= 3})
     random.shuffle(web_artists)
-    tags = NICHE_TAGS[:]
-    random.shuffle(tags)
+    random.shuffle(col_artists)
 
-    vinyl_q = ["lotto vinili rock", "lotto lp rock", "lotto vinili cantautori"]
-    cd_q = ["lotto cd rock", "lotto cd indie", "lotto cd alternative"]
+    vinyl_q = v_circles[:24]
+    cd_q = c_circles[:26]
 
-    for t in tags[:10]:
-        vinyl_q.append(f"{t} lp")
-        cd_q.append(f"cd {t}")
-
-    for a in col_artists[:12]:
-        vinyl_q.append(f"{a} lp")
+    for a in (web_artists[:6] + col_artists[:5]):
+        vinyl_q.append(f"{a} vinile")
         cd_q.append(f"cd {a}")
 
-    # Gli artisti recenti da RYM / Ondarock / Sentireascoltare li cerchiamo soprattutto su CD (e LP se d'epoca)
-    for a in web_artists[:12]:
-        cd_q.append(f"cd {a}")
-        vinyl_q.append(f"{a} lp")
-
-    return list(dict.fromkeys(vinyl_q))[:45], list(dict.fromkeys(cd_q))[:45]
+    return list(dict.fromkeys(vinyl_q))[:35], list(dict.fromkeys(cd_q))[:38]
 def get_ebay_token():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode("utf-8")).decode("utf-8")
     scope_q = urllib.parse.quote(f"https://{EBAY_HOST}/oauth/api_scope", safe="")
@@ -133,7 +144,7 @@ def estimate_lot_count(title):
         n = int(m.group(1))
         if 2 <= n <= 150:
             return n
-    m2 = re.search(r'\b(?:lotto|stock|blocco)\s*(?:di\s*)?(\d{1,3})\b', t)
+    m2 = re.search(r'\b(?:lotto|stock|blocco|collezione)\s*(?:di\s*)?(\d{1,3})\b', t)
     if m2:
         n = int(m2.group(1))
         if 2 <= n <= 150:
@@ -143,20 +154,20 @@ def estimate_lot_count(title):
     return 1
 
 def is_valid_vinyl(title):
-    t = " " + title.lower() + " "
+    t = " " + re.sub(r'[^\w\s"\']', ' ', title.lower()) + " "
     for bad in EXCLUDE_JUNK + EXCLUDE_VINYL_EXTRA:
-        if bad in t:
+        if f" {bad} " in t or (len(bad) >= 5 and bad in t):
             return False
     if re.search(r'\b20(?:1\d|2\d)\b', t):
         return False
     return True
 
 def is_valid_cd(title):
-    t = " " + title.lower() + " "
+    t = " " + re.sub(r'[^\w\s"\']', ' ', title.lower()) + " "
     for bad in EXCLUDE_JUNK:
-        if bad in t:
+        if f" {bad} " in t or (len(bad) >= 5 and bad in t):
             return False
-    if any(k in t for k in ["singolo", "cd single", "promo", "senza cd"]):
+    if any(k in t for k in [" singol", "cd single", "promo", "senza cd", "vinile", "33 giri", "45 giri"]):
         return False
     return True
 
@@ -169,20 +180,22 @@ def check_in_collection(title, collection):
             return f"{d.get('artist')} - {d.get('title')}"
     return ""
 
-def search_ebay(token, query, category_id, max_total_price, marketplace="EBAY_IT"):
+def search_ebay(token, query, category_id, max_total_price):
+    # Solo EBAY_IT con spedizione verificata verso l'Italia
     params = {
         "q": query,
         "category_ids": category_id,
         "filter": f"buyingOptions:{{AUCTION}},price:[1..{max_total_price}],priceCurrency:EUR,deliveryCountry:IT",
         "sort": "endingSoonest",
-        "limit": "40"
+        "limit": "50"
     }
     url = f"https://{EBAY_HOST}/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(
         url,
         headers={
             "Authorization": f"Bearer {token}",
-            "X-EBAY-C-MARKETPLACE-ID": marketplace,
+            "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT",
+            "X-EBAY-C-ENDUSERCTX": "contextualLocation=country%3DIT%2Czip%3D06034",
             "Accept": "application/json"
         }
     )
@@ -194,87 +207,92 @@ def search_ebay(token, query, category_id, max_total_price, marketplace="EBAY_IT
 
 def collect_category(token, queries, category_id, is_vinyl, collection):
     seen = {}
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     max_search_price = 95 if is_vinyl else 45
-    for mp in ["EBAY_IT", "EBAY_DE", "EBAY_FR", "EBAY_ES"]:
-        for q in queries:
-            if mp != "EBAY_IT" and q.startswith("lotto "):
+
+    for q in queries:
+        items = search_ebay(token, q, category_id, max_search_price)
+        for it in items:
+            iid = it.get("itemId")
+            if not iid or iid in seen:
                 continue
-            items = search_ebay(token, q, category_id, max_search_price, mp)
-            for it in items:
-                iid = it.get("itemId")
-                if not iid or iid in seen:
+
+            end_date = it.get("itemEndDate", "")
+            if end_date and end_date <= now_iso:
+                continue
+
+            loc = (it.get("itemLocation") or {}).get("country", "")
+            if loc and loc not in UE_COUNTRIES:
+                continue
+
+            # Scarta venditori che NON hanno opzioni di spedizione valide verso l'Italia
+            ship_opts = it.get("shippingOptions") or []
+            if not ship_opts:
+                continue
+            sc = ship_opts[0].get("shippingCost") or {}
+            if sc.get("value") is None:
+                continue
+            ship_val = float(sc.get("value", 0))
+
+            title = it.get("title", "").strip()
+            if is_vinyl and not is_valid_vinyl(title):
+                continue
+            if not is_vinyl and not is_valid_cd(title):
+                continue
+
+            price_val = float((it.get("price") or {}).get("value", 999))
+            total_cost = round(price_val + ship_val, 2)
+            qty = estimate_lot_count(title)
+            per_disc_total = round(total_cost / qty, 2)
+            is_lot = qty > 1
+
+            if is_vinyl:
+                if is_lot and per_disc_total > 7.0:
                     continue
-                loc = (it.get("itemLocation") or {}).get("country", "")
-                if loc and loc not in UE_COUNTRIES:
+                if not is_lot and price_val > 15.0:
+                    continue
+            else:
+                if is_lot and per_disc_total > 3.0:
+                    continue
+                if not is_lot and price_val > 5.50:
                     continue
 
-                title = it.get("title", "").strip()
-                if is_vinyl and not is_valid_vinyl(title):
-                    continue
-                if not is_vinyl and not is_valid_cd(title):
-                    continue
+            img = (it.get("image") or {}).get("imageUrl", "")
+            if not img and it.get("thumbnailImages"):
+                img = it["thumbnailImages"][0].get("imageUrl", "")
 
-                price_val = float((it.get("price") or {}).get("value", 999))
-                ship_opts = it.get("shippingOptions") or []
-                ship_val = 0.0
-                if ship_opts:
-                    sc = ship_opts[0].get("shippingCost") or {}
-                    if sc.get("value") is not None:
-                        ship_val = float(sc.get("value", 0))
+            bids = it.get("bidCount", 0)
+            in_col = check_in_collection(title, collection)
 
-                total_cost = round(price_val + ship_val, 2)
-                qty = estimate_lot_count(title)
-                per_disc_total = round(total_cost / qty, 2)
-                is_lot = qty > 1
+            deal_tag = ""
+            if is_vinyl:
+                if not is_lot and price_val <= 10.0:
+                    deal_tag = "Asta ≤ 10 €"
+                elif is_lot and per_disc_total <= 4.5:
+                    deal_tag = "Super Lotto"
+            else:
+                if not is_lot and price_val <= 3.5:
+                    deal_tag = "Asta ≤ 3,50 €"
+                elif is_lot and per_disc_total <= 2.0:
+                    deal_tag = "Super Lotto"
 
-                if is_vinyl:
-                    if is_lot and per_disc_total > 7.0:
-                        continue
-                    if not is_lot and price_val > 15.0:
-                        continue
-                else:
-                    if is_lot and per_disc_total > 3.0:
-                        continue
-                    if not is_lot and price_val > 5.50:
-                        continue
-
-                end_date = it.get("itemEndDate", "")
-                img = (it.get("image") or {}).get("imageUrl", "")
-                if not img and it.get("thumbnailImages"):
-                    img = it["thumbnailImages"][0].get("imageUrl", "")
-
-                bids = it.get("bidCount", 0)
-                in_col = check_in_collection(title, collection)
-
-                deal_tag = ""
-                if is_vinyl:
-                    if not is_lot and price_val <= 10.0:
-                        deal_tag = "Asta ≤ 10 €"
-                    elif is_lot and per_disc_total <= 4.5:
-                        deal_tag = "Super Lotto"
-                else:
-                    if not is_lot and price_val <= 3.5:
-                        deal_tag = "Asta ≤ 3,50 €"
-                    elif is_lot and per_disc_total <= 2.0:
-                        deal_tag = "Super Lotto"
-
-                seen[iid] = {
-                    "id": iid,
-                    "title": title,
-                    "price": round(price_val, 2),
-                    "shipping": round(ship_val, 2),
-                    "total": total_cost,
-                    "qty": qty,
-                    "per_disc": per_disc_total,
-                    "is_lot": is_lot,
-                    "bids": bids,
-                    "country": loc or "UE",
-                    "end_date": end_date,
-                    "url": it.get("itemWebUrl", ""),
-                    "image": img,
-                    "in_collection": in_col,
-                    "deal_tag": deal_tag
-                }
+            seen[iid] = {
+                "id": iid,
+                "title": title,
+                "price": round(price_val, 2),
+                "shipping": round(ship_val, 2),
+                "total": total_cost,
+                "qty": qty,
+                "per_disc": per_disc_total,
+                "is_lot": is_lot,
+                "bids": bids,
+                "country": loc or "IT",
+                "end_date": end_date,
+                "url": it.get("itemWebUrl", ""),
+                "image": img,
+                "in_collection": in_col,
+                "deal_tag": deal_tag
+            }
 
     results = list(seen.values())
     results.sort(key=lambda x: (x["end_date"] or "9999", x["price"]))
@@ -285,13 +303,13 @@ def merge_unexpired(old_list, new_list):
     merged = {}
     for item in old_list:
         end_d = item.get("end_date", "")
-        if not end_d or end_d > now_iso:
+        if end_d and end_d > now_iso:
             merged[item["id"]] = item
     for item in new_list:
         merged[item["id"]] = item
     res = list(merged.values())
     res.sort(key=lambda x: (x.get("end_date") or "9999", x.get("price", 999)))
-    return res[:250]
+    return res[:220]
 
 def main():
     if not CLIENT_ID or not CLIENT_SECRET:
@@ -309,7 +327,8 @@ def main():
     collection = load_my_collection()
     vinyl_q, cd_q = build_dynamic_queries(collection)
 
-    new_vinyls = collect_category(token, vinyl_q, "11233", True, collection)
+    # Categoria 176985 = solo Vinili; Categoria 176984 = solo CD
+    new_vinyls = collect_category(token, vinyl_q, "176985", True, collection)
     new_cds = collect_category(token, cd_q, "176984", False, collection)
 
     vinyls = merge_unexpired(old_data.get("vinyls", []), new_vinyls)
@@ -322,7 +341,7 @@ def main():
     }
     with open("aste.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print(f"Totale in memoria: {len(vinyls)} vinili e {len(cds)} CD (nuovi: {len(new_vinyls)} LP / {len(new_cds)} CD).")
+    print(f"Totale attivi: {len(vinyls)} vinili e {len(cds)} CD (nuovi: {len(new_vinyls)} LP / {len(new_cds)} CD).")
 
 if __name__ == "__main__":
     main()
