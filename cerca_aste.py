@@ -180,14 +180,14 @@ def check_in_collection(title, collection):
             return f"{d.get('artist')} - {d.get('title')}"
     return ""
 
-def search_ebay(token, query, category_id, max_total_price):
-    # Solo EBAY_IT con spedizione verificata verso l'Italia
+def search_ebay(token, query, category_id, max_total_price, only_italy=False):
+    loc_filter = ",itemLocationCountry:IT" if only_italy else ""
     params = {
         "q": query,
         "category_ids": category_id,
-        "filter": f"buyingOptions:{{AUCTION}},price:[1..{max_total_price}],priceCurrency:EUR,deliveryCountry:IT",
+        "filter": f"buyingOptions:{{AUCTION}},price:[1..{max_total_price}],priceCurrency:EUR,deliveryCountry:IT{loc_filter}",
         "sort": "endingSoonest",
-        "limit": "50"
+        "limit": "40"
     }
     url = f"https://{EBAY_HOST}/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(
@@ -205,13 +205,17 @@ def search_ebay(token, query, category_id, max_total_price):
     except Exception:
         return []
 
+
 def collect_category(token, queries, category_id, is_vinyl, collection):
     seen = {}
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     max_search_price = 95 if is_vinyl else 45
 
     for q in queries:
-        items = search_ebay(token, q, category_id, max_search_price)
+        items = search_ebay(token, q, category_id, max_search_price, only_italy=True)
+        if len(items) < 8:
+            items += search_ebay(token, q, category_id, max_search_price, only_italy=False)
+
         for it in items:
             iid = it.get("itemId")
             if not iid or iid in seen:
